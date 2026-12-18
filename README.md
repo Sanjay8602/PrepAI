@@ -1,32 +1,35 @@
 # PrepAI
 
-PrepAI is a guest-mode job and interview preparation copilot built with Next.js 15, TypeScript, Tailwind CSS 3, the Vercel AI SDK, and optional Upstash Vector.
+PrepAI is a guest-mode job and interview preparation copilot built with Next.js 15, TypeScript, Tailwind CSS 3, the Vercel AI SDK, and Chroma for local vector search.
 
 ## Run locally
 
-1. Install Node.js 20 or newer.
-2. From this folder, run `npm install` to sync `package.json`, `package-lock.json`, and `node_modules`.
-3. Copy `.env.example` to `.env.local` and configure at least one chat model provider key.
-4. Run `npm run dev` and open `http://localhost:3000`.
+1. Install Node.js 20.16 or newer and Docker Desktop.
+2. From this folder, run `npm install`.
+3. Copy `.env.example` to `.env.local`; add `GROQ_API_KEY` for free chat and `GOOGLE_GENERATIVE_AI_API_KEY` for free-tier embeddings (if available for your Google project).
+4. Start Chroma with `docker compose up -d`.
+5. Run `npm run dev` and open `http://localhost:3000`.
 
-If upgrading from the earlier Tailwind 4 setup, stop the dev server before step 2, then clear Next's cache after installation (`Remove-Item -Recurse -Force .next -ErrorAction SilentlyContinue` in PowerShell).
+To stop Chroma, run `docker compose down`. Its data remains in the ignored `chroma-data` folder. Chroma is bound to localhost and has no authentication by default; keep it local or secure it before exposing it on a network.
 
-## Providers
+If upgrading from the earlier Tailwind 4 setup, stop the dev server before running `npm install`, then clear Next's cache (`Remove-Item -Recurse -Force .next -ErrorAction SilentlyContinue` in PowerShell).
 
-Chat uses Groq first (`openai/gpt-oss-120b`), then Gemini (`gemini-3.8-flash`) if Groq is not configured, then OpenAI (`gpt-4o-mini`) if neither free-provider key is configured. These are selected by key availability at server start; if a provider key is invalid or its service is unavailable, correct/remove that key and restart the dev server to use the next configured provider.
+## Providers and cost
 
-Document embeddings use OpenAI `text-embedding-3-small` (768 dimensions) when `OPENAI_API_KEY` is configured, or Gemini `gemini-embedding-001` (768 dimensions) otherwise. Chat and embeddings can use separate providers. For vector retrieval, the Upstash Vector index must have dimension **768** and metadata filtering enabled.
+Chat uses Groq first (`openai/gpt-oss-120b`), Gemini (`gemini-3.8-flash`) if Groq is not configured, then OpenAI (`gpt-4o-mini`). Selection is based on configured keys; a provider error does not trigger automatic retry with another provider.
+
+Document embeddings use Google `gemini-embedding-001` by default, or OpenAI `text-embedding-3-small` if `OPENAI_API_KEY` is set. Leave `OPENAI_API_KEY` unset to avoid paid OpenAI calls. The code creates a Chroma collection using 768-dimensional embeddings. Google free-tier access depends on your project; if you want no billing, keep the project on Google's free tier.
+
+Chroma software is open source and runs locally without an API key. This avoids an Upstash account and database key; you still need to run the local Chroma service. Without Chroma running, document chat can use files attached during the current browser session, but vector retrieval is unavailable.
 
 ## Features
 
 - Resume to job description matching with streamed, schema-validated JSON.
 - PDF, TXT, and Markdown resume/document uploads. Scanned PDFs need OCR elsewhere or pasted text.
-- Document chat with streamed responses, recent conversation context, local fallback context, optional Upstash Vector retrieval, and source citations.
+- Document chat with streamed responses, recent conversation context, local fallback context, optional Chroma retrieval, and source citations.
 - Interview question generation, mock interview practice, answer evaluation, and a 4-week learning path.
 - Guest conversation history saved in the browser's localStorage.
 
 ## Environment variables
 
-See `.env.example`: `GROQ_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` (or `GEMINI_API_KEY`), `OPENAI_API_KEY`, `UPSTASH_VECTOR_REST_URL`, and `UPSTASH_VECTOR_REST_TOKEN`. Keep keys in `.env.local`; never expose them to browser code or commit them.
-
-Without Upstash credentials, document chat still works from files attached in the current browser session. Without an AI key, the app explains how to configure one.
+See `.env.example`: `GROQ_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` (or `GEMINI_API_KEY`), `OPENAI_API_KEY` (optional; paid), and `CHROMA_URL` (defaults to `http://127.0.0.1:8000`). Keep API keys in `.env.local`; never expose them to browser code or commit them.

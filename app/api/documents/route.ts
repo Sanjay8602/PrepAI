@@ -1,4 +1,4 @@
-import { Index } from "@upstash/vector";
+import { ChromaClient } from "chromadb";
 import { z } from "zod";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
@@ -10,11 +10,9 @@ const payloadSchema = z.object({
   guestId: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/),
 });
 
-function getIndex() {
-  const url = process.env.UPSTASH_VECTOR_REST_URL;
-  const token = process.env.UPSTASH_VECTOR_REST_TOKEN;
-  if (!url || !token) return null;
-  return new Index({ url, token });
+function getCollection() {
+  const client = new ChromaClient({ path: process.env.CHROMA_URL || "http://127.0.0.1:8000" });
+  return client.getOrCreateCollection({ name: "prepai-documents", embeddingFunction: null });
 }
 
 async function embed(texts: string[]): Promise<number[][]> {
@@ -63,8 +61,7 @@ function chunkText(text: string) {
 export async function POST(req: Request) {
   const limited = rateLimitResponse(req, 8);
   if (limited) return limited;
-  const index = getIndex();
-  if (!index) return Response.json({ error: "Vector storage isn't configured. Add the Upstash Vector URL and token." }, { status: 503 });
+  const collection = await getCollection();
   const parsed = payloadSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Upload up to 8 readable documents, each under 40 KB." }, { status: 400 });
   try {
@@ -73,11 +70,12 @@ export async function POST(req: Request) {
     if (!chunks.length) return Response.json({ error: "No readable text found in those files." }, { status: 400 });
     if (chunks.length > 120) return Response.json({ error: "These documents are too large to index in one upload. Try fewer or shorter files." }, { status: 413 });
     const vectors = await embed(chunks.map((chunk) => chunk.text));
-    await index.upsert(chunks.map((chunk, i) => ({
-      id: `${guestId}-${crypto.randomUUID()}`,
-      vector: vectors[i],
-      metadata: { guestId, source: chunk.source, chunk: chunk.chunk, text: chunk.text },
-    })));
+    await collection.upsert({
+      ids: chunks.map(() => `${guestId}-${crypto.randomUUID()}`),
+      embeddings: vectors,
+      documents: chunks.map((chunk) => chunk.text),
+      metadatas: chunks.map((chunk) => ({ guestId, source: chunk.source, chunk: chunk.chunk })),
+    });
     return Response.json({ indexed: chunks.length });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not index these documents." }, { status: 502 });
@@ -87,16 +85,17 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const limited = rateLimitResponse(req, 30);
   if (limited) return limited;
-  const index = getIndex();
-  if (!index) return Response.json({ error: "Vector storage isn't configured." }, { status: 503 });
+  const collection = await getCollection();
   const url = new URL(req.url);
   const query = (url.searchParams.get("q") || "").trim().slice(0, 2_000);
   const guestId = url.searchParams.get("guestId") || "";
   if (!query || !/^[a-zA-Z0-9_-]{8,80}$/.test(guestId)) return Response.json({ error: "A query and valid guest session are required." }, { status: 400 });
   try {
     const [vector] = await embed([query]);
-    const matches = await index.query({ vector, topK: 6, includeMetadata: true, includeData: true, filter: `guestId = '${guestId}'` });
-    const context = matches.filter((item) => item.metadata?.text).map((item) => `[Source: ${item.metadata?.source || "document"}] ${item.metadata?.text}`).join("\n\n");
+    const matches = await collection.query({ queryEmbeddings: [vector], nResults: 6, where: { guestId }, include: ["documents", "metadatas"] });
+    const documents = matches.documents[0] || [];
+    const metadata = matches.metadatas[0] || [];
+    const context = documents.map((text, i) => `[Source: ${metadata[i]?.source || "document"}] ${text || ""}`).join("\n\n");
     return Response.json({ context });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not retrieve matching document sections." }, { status: 502 });

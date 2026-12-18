@@ -8,3 +8,27 @@ button,textarea,input { font:inherit; }
 button { cursor:pointer; }
 ::selection { background:#c8f16955; }
 .scrollbar-hide::-webkit-scrollbar { display:none; }
+
+.chat-markdown { overflow-wrap: anywhere; }
+.chat-markdown > :first-child { margin-top: 0; }
+.chat-markdown > :last-child { margin-bottom: 0; }
+.chat-markdown p { margin: .65rem 0; }
+.chat-markdown h1, .chat-markdown h2, .chat-markdown h3 { margin: 1rem 0 .45rem; color: #f4f4f5; font-weight: 600; line-height: 1.4; }
+.chat-markdown h1 { font-size: 1rem; }
+.chat-markdown h2 { font-size: .9rem; }
+.chat-markdown h3 { font-size: .82rem; }
+.chat-markdown ul, .chat-markdown ol { margin: .55rem 0; padding-left: 1.3rem; }
+.chat-markdown ul { list-style: disc; }
+.chat-markdown ol { list-style: decimal; }
+.chat-markdown li { margin: .25rem 0; padding-left: .15rem; }
+.chat-markdown li::marker { color: #c8f169; }
+.chat-markdown strong { color: #f4f4f5; font-weight: 600; }
+.chat-markdown a { color: #c8f169; text-decoration: underline; text-underline-offset: 2px; }
+.chat-markdown blockquote { margin: .75rem 0; border-left: 2px solid #657b39; padding-left: .75rem; color: #a1a1aa; }
+.chat-markdown code { border-radius: .25rem; background: #202127; padding: .12rem .3rem; color: #d9f99d; font-size: .92em; }
+.chat-markdown pre { overflow-x: auto; border: 1px solid #292b31; border-radius: .65rem; background: #0b0c0f; padding: .8rem; }
+.chat-markdown pre code { background: transparent; padding: 0; }
+.chat-markdown table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: .8rem 0; }
+.chat-markdown th, .chat-markdown td { border: 1px solid #34363d; padding: .4rem .55rem; text-align: left; vertical-align: top; }
+.chat-markdown th { background: #1b1d22; color: #f4f4f5; font-weight: 600; }
+.chat-markdown hr { margin: 1rem 0; border-color: #34363d; }
